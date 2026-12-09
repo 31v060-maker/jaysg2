@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>正義法槌：像素法庭大冒險 - 16-Bit 台灣法律系統 RPG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #110d0a;
+            font-family: 'DotGothic16', 'Noto Sans TC', monospace;
+            color: #fff8e7;
+            letter-spacing: 0.04em;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        /* 16-Bit 復古階梯像素邊框 */
+        .pixel-box {
+            background-color: #261912;
+            border: 4px solid #d4a359;
+            box-shadow:
+                inset 0 0 0 4px #160e0a,
+                0 0 0 4px #160e0a,
+                0 8px 0 4px rgba(0, 0, 0, 0.65);
+        }
+        .pixel-box-dark {
+            background-color: #18100c;
+            border: 3px solid #8c6239;
+            box-shadow: inset 0 0 0 2px #0d0806;
+        }
+        .pixel-btn {
+            background-color: #d97706;
+            border: 3px solid #fde68a;
+            box-shadow:
+                inset -3px -3px 0px #92400e,
+                inset 3px 3px 0px #fbbf24,
+                0 4px 0px #160e0a;
+            transition: transform 0.06s steps(2);
+            text-shadow: 2px 2px 0px #451a03;
+        }
+        .pixel-btn:hover {
+            background-color: #f59e0b;
+            transform: translateY(-2px);
+        }
+        .pixel-btn:active {
+            transform: translateY(2px);
+            box-shadow:
+                inset -2px -2px 0px #92400e,
+                inset 2px 2px 0px #fbbf24,
+                0 1px 0px #160e0a;
+        }
+        .pixel-choice {
+            background-color: #322118;
+            border: 3px solid #9a7446;
+            box-shadow: inset -2px -2px 0px #1c120d, inset 2px 2px 0px #4d3426;
+            transition: all 0.06s steps(2);
+        }
+        .pixel-choice:hover {
+            background-color: #5c3c28;
+            border-color: #fbbf24;
+            transform: translateX(4px);
+        }
+        @keyframes pixelBounce {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .animate-pixel-bounce {
+            animation: pixelBounce 0.9s steps(2) infinite;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #140d09; }
+        ::-webkit-scrollbar-thumb { background: #b48a55; border: 2px solid #140d09; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部像素 HUD 狀態列 -->
+    <div id="hud-top" class="hidden absolute top-3 left-3 right-3 flex flex-wrap justify-between items-start gap-2 pointer-events-none z-10">
+        <!-- 左上：案件調查進度與 6 大像素卷宗欄 -->
+        <div class="pixel-box p-3 flex flex-col gap-1.5 max-w-sm pointer-events-auto">
+            <div class="flex items-center justify-between gap-3">
+                <span class="text-xs px-2 py-0.5 bg-amber-900/80 text-amber-300 border-2 border-amber-400">
+                    📜 案件調查 (<span id="progress-count">0</span>/7)
+                </span>
+                <span id="stage-label" class="text-xs text-amber-200">STAGE 1/7</span>
+            </div>
+            <div id="quest-objective" class="text-sm text-white leading-snug">
+                前往安檢門與【公設人】報到
+            </div>
+            <!-- 6 大卷宗線索槽 -->
+            <div class="flex items-center gap-1.5 mt-1 pt-1.5 border-t-2 border-amber-700/60">
+                <span class="text-[11px] text-amber-300 mr-1">卷宗:</span>
+                <div id="clue-slot-0" class="w-6 h-6 bg-black/60 border-2 border-amber-600/60 flex items-center justify-center text-xs opacity-35" title="未取得：公設人安檢紀錄">🛂</div>
+                <div id="clue-slot-1" class="w-6 h-6 bg-black/60 border-2 border-amber-600/60 flex items-center justify-center text-xs opacity-35" title="未取得：書記官庭審筆錄">📝</div>
+                <div id="clue-slot-2" class="w-6 h-6 bg-black/60 border-2 border-amber-600/60 flex items-center justify-center text-xs opacity-35" title="未取得：通譯精準譯文">🌐</div>
+                <div id="clue-slot-3" class="w-6 h-6 bg-black/60 border-2 border-amber-600/60 flex items-center justify-center text-xs opacity-35" title="未取得：檢察官客觀證據鏈">⚖️</div>
+                <div id="clue-slot-4" class="w-6 h-6 bg-black/60 border-2 border-amber-600/60 flex items-center justify-center text-xs opacity-35" title="未取得：律師無罪推定辯護狀">🛡️</div>
+                <div id="clue-slot-5" class="w-6 h-6 bg-black/60 border-2 border-amber-600/60 flex items-center justify-center text-xs opacity-35" title="未取得：公設辯護人意見書">💚</div>
+            </div>
+        </div>
+
+        <!-- 右上：法律人物圖鑑 & 8-Bit 音效按鈕 -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="codex-btn" class="pixel-box px-3.5 py-2 flex items-center gap-2 hover:brightness-110 active:translate-y-0.5 cursor-pointer">
+                <span class="text-lg">📖</span>
+                <div class="text-left">
+                    <div class="text-xs text-amber-300">像素人物圖鑑</div>
+                    <div class="text-[10px] text-amber-100/80">7大職位與法袍顏色</div>
+                </div>
+            </button>
+            <button id="mute-btn" class="pixel-box p-2.5 hover:brightness-110 active:translate-y-0.5 text-lg cursor-pointer" title="切換 8-Bit 音效/配樂">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- 底部像素操作提示條 -->
+    <div id="hud-bottom" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 pixel-box px-4 py-1.5 text-xs text-amber-100 flex items-center gap-3 pointer-events-none z-10 whitespace-nowrap">
+        <span><kbd class="bg-amber-800 px-1.5 py-0.5 border border-amber-400 text-amber-200">WASD / 方向鍵</kbd> 移動</span>
+        <span class="text-amber-500">|</span>
+        <span><kbd class="bg-amber-800 px-1.5 py-0.5 border border-amber-400 text-amber-200">點擊角色/地板</kbd> 像素尋路對話</span>
+        <span class="text-amber-500 hidden sm:inline">|</span>
+        <span class="hidden sm:inline"><kbd class="bg-amber-800 px-1.5 py-0.5 border border-amber-400 text-amber-200">SPACE / E</kbd> 互動</span>
+    </div>
+
+    <!-- 16-Bit 像素 RPG 對話與關卡挑戰視窗 -->
+    <div id="dialogue-overlay" class="hidden absolute inset-x-0 bottom-0 p-3 sm:p-5 flex justify-center items-end z-20 pointer-events-none">
+        <div class="pixel-box w-full max-w-4xl p-4 sm:p-5 pointer-events-auto">
+            <div class="flex flex-col sm:flex-row gap-4 items-start">
+                <!-- 左側：像素角色立繪框 (16x16 放大無模糊渲染) -->
+                <div class="flex sm:flex-col items-center gap-3 sm:w-32 shrink-0">
+                    <div class="w-24 h-24 sm:w-28 sm:h-28 bg-[#160f0b] border-4 border-[#b48a55] flex items-center justify-center relative">
+                        <canvas id="portraitCanvas" width="96" height="96"></canvas>
+                    </div>
+                    <div class="text-left sm:text-center">
+                        <div id="dlg-name" class="text-base sm:text-lg text-amber-300">公設人 陳大衛</div>
+                        <div id="dlg-role-badge" class="inline-block text-[11px] px-2 py-0.5 bg-red-900/70 text-red-200 border-2 border-red-400 mt-1">
+                            紅邊制服
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：劇情打字機文本與像素選項按鈕 -->
+                <div class="flex-1 flex flex-col justify-between min-h-[150px] w-full">
+                    <div>
+                        <div id="dlg-tag" class="text-xs text-amber-400 mb-1.5">【STAGE 1：法庭秩序與入口安檢】</div>
+                        <p id="dlg-text" class="text-sm sm:text-base text-amber-50 leading-relaxed min-h-[68px]">
+                            站住！這裡是台灣地方法院第一法庭...
+                        </p>
+                    </div>
+                    <div id="dlg-options" class="mt-3 flex flex-col gap-2">
+                        <!-- 動態生成按鈕 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 像素法律人物圖鑑 Modal -->
+    <div id="codex-modal" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center p-4 z-30">
+        <div class="pixel-box w-full max-w-3xl max-h-[86vh] p-5 flex flex-col">
+            <div class="flex justify-between items-center pb-3 border-b-2 border-amber-700">
+                <div>
+                    <h2 class="text-xl sm:text-2xl text-amber-300">📖 16-BIT 台灣法庭人員像素圖鑑</h2>
+                    <p class="text-xs text-amber-100/80 mt-0.5">比對每位角色的「法袍鑲邊顏色」與職責檔案！</p>
+                </div>
+                <button id="close-codex-btn" class="pixel-btn px-3.5 py-1.5 text-xs text-white cursor-pointer">
+                    ✕ 關閉
+                </button>
+            </div>
+
+            <!-- 7 大角色像素顏色識別卡 -->
+            <div class="my-3 p-2.5 pixel-box-dark text-xs">
+                <div class="text-amber-300 mb-1.5">🎨 台灣法庭服裝與法袍鑲邊色彩圖譜：</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10">
+                        <span class="w-3 h-3 bg-[#e53935] inline-block border border-white/40"></span>
+                        <span><b>公設人</b>：紅邊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10">
+                        <span class="w-3 h-3 bg-[#545454] inline-block border border-white/40"></span>
+                        <span><b>書記官</b>：灰黑邊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10">
+                        <span class="w-3 h-3 bg-[#6d4c24] inline-block border border-white/40"></span>
+                        <span><b>通譯</b>：棕邊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10">
+                        <span class="w-3 h-3 bg-[#7c4dff] inline-block border border-white/40"></span>
+                        <span><b>檢察官</b>：紫邊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10">
+                        <span class="w-3 h-3 bg-[#f5f5f5] inline-block border border-black"></span>
+                        <span><b>律師</b>：白邊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10">
+                        <span class="w-3 h-3 bg-[#2ecc71] inline-block border border-white/40"></span>
+                        <span><b>公設辯護人</b>：綠邊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-black/40 px-2 py-1 border border-white/10 col-span-2 sm:col-span-2">
+                        <span class="w-3 h-3 bg-[#2962ff] inline-block border border-white/40"></span>
+                        <span><b>法官／審判長</b>：青天藍邊</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7 大人物卡片網格 -->
+            <div id="codex-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1">
+                <!-- 動態填充 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 16-Bit 標題開始畫面 -->
+    <div id="start-screen" class="absolute inset-0 bg-[#0e0a08]/90 flex items-center justify-center p-4 z-30">
+        <div class="pixel-box max-w-xl w-full p-6 sm:p-8 text-center flex flex-col items-center">
+            <div class="px-3 py-1 bg-amber-900/80 border-2 border-amber-400 text-amber-300 text-xs tracking-widest mb-3">
+                16-BIT PIXEL COURTROOM RPG
+            </div>
+            <h1 class="text-3xl sm:text-5xl text-amber-300 drop-shadow-[3px_3px_0px_#451a03] mb-3">
+                正義法槌：像素法庭
+            </h1>
+            <p class="text-amber-100/90 text-sm sm:text-base leading-relaxed mb-5">
+                化身像素「實習法律觀察員」，走進 16-Bit 台灣地方法院！<br>
+                依序與 <b>公設人、書記官、通譯、檢察官、律師、公設辯護人、法官</b> 7 位像素角色對話破案，敲響象徵公平正義的法槌！
+            </p>
+
+            <!-- 7 位像素角色一字排開預覽條 -->
+            <div class="w-full pixel-box-dark p-3 mb-6 flex flex-col items-center">
+                <div class="text-xs text-amber-300 mb-2">▼ 登場像素角色陣容 ▼</div>
+                <canvas id="previewLineupCanvas" width="460" height="76" class="max-w-full h-auto"></canvas>
+            </div>
+
+            <button id="start-btn" class="pixel-btn w-full py-4 text-lg sm:text-xl text-white tracking-wider cursor-pointer">
+                ▶ PRESS START 踏入法庭見習
+            </button>
+        </div>
+    </div>
+
+    <!-- 通關榮譽證書畫面 -->
+    <div id="victory-screen" class="hidden absolute inset-0 bg-[#0e0a08]/90 flex items-center justify-center p-4 z-30">
+        <div class="pixel-box max-w-lg w-full p-6 sm:p-8 text-center flex flex-col items-center">
+            <div class="text-5xl mb-2 animate-pixel-bounce">⚖️🏆</div>
+            <div class="text-xs text-amber-300 tracking-widest mb-1">STAGE CLEAR • 100% COMPLETE</div>
+            <h2 class="text-2xl sm:text-3xl text-white drop-shadow-[2px_2px_0px_#78350f] mb-2">榮譽法律見習官結業證書</h2>
+            <p class="text-amber-100/85 text-sm leading-relaxed mb-5">
+                恭喜你成功協助第一法庭釐清「古董懷錶失竊疑雲」案件，完整解鎖台灣司法體系七大像素角色的職責與法袍奧秘！
+            </p>
+
+            <div class="w-full pixel-box-dark p-3.5 mb-6 text-left text-xs space-y-1.5">
+                <div class="text-amber-300 text-sm mb-1">✅ 已解鎖全套 7 大法律系統角色：</div>
+                <div class="grid grid-cols-2 gap-1.5 text-amber-100">
+                    <span>🟥 公設人（秩序與安檢）</span>
+                    <span>⬛ 書記官（筆錄與卷宗）</span>
+                    <span>🟫 通譯（跨語言橋樑）</span>
+                    <span>🟪 檢察官（公益與客觀義務）</span>
+                    <span>⬜ 律師（防禦權與無罪推定）</span>
+                    <span>🟩 公設辯護人（弱勢強制辯護）</span>
+                    <span class="col-span-2 text-amber-300">🟦 法官／審判長（獨立審判與正義裁決）</span>
+                </div>
+            </div>
+
+            <div class="flex gap-3 w-full">
+                <button id="victory-codex-btn" class="pixel-choice flex-1 py-3 text-sm text-amber-200 cursor-pointer">
+                    📖 瀏覽像素圖鑑
+                </button>
+                <button id="replay-btn" class="pixel-btn flex-1 py-3 text-sm text-white cursor-pointer">
+                    🔄 重新體驗故事
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 正義法槌：像素法庭大冒險 (16-Bit Pixel Courtroom RPG)
+ * 內建 16x16 精確像素矩陣精靈引擎，100% 還原用戶上傳的 7 張像素人物圖檔，
+ * 搭配《元氣騎士》Q版呼吸/彈跳/塵土粒子動畫與復古 8-Bit 音效合成器。
+ * ============================================================================
+ */
+
+// --- 1. 8-Bit / 16-Bit 復古晶片音效合成器 ---
+class PixelSoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmInterval = null;
+        this.stepIdx = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+        this.startBGM();
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playChip(freq, endFreq, duration, type = 'square', volume = 0.06, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== freq) {
+                osc.frequency.setValueAtTime(endFreq, now + duration * 0.5);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+
+    // 16-Bit 復古法庭偵探配樂循環
+    startBGM() {
+        if (this.bgmInterval) return;
+        const melody = [
+            293.66, 349.23, 440.00, 392.00,
+            349.23, 329.63, 293.66, 261.63,
+            293.66, 440.00, 523.25, 493.88,
+            440.00, 392.00, 349.23, 329.63
+        ];
+        this.bgmInterval = setInterval(() => {
+            if (this.muted || !this.ctx || document.hidden) return;
+            const f = melody[this.stepIdx % melody.length];
+            this.playChip(f, f, 0.22, 'triangle', 0.03);
+            if (this.stepIdx % 2 === 0) {
+                this.playChip(f / 2, f / 2, 0.25, 'square', 0.015);
+            }
+            this.stepIdx++;
+        }, 340);
+    }
+
+    playBlip() {
+        this.playChip(660, 740, 0.03, 'square', 0.025);
+    }
+
+    playStep() {
+        this.playChip(160, 110, 0.035, 'triangle', 0.025);
+    }
+
+    playSuccess() {
+        this.playChip(523.25, 523.25, 0.1, 'square', 0.08, 0);
+        this.playChip(659.25, 659.25, 0.1, 'square', 0.08, 0.09);
+        this.playChip(783.99, 1046.5, 0.22, 'square', 0.09, 0.18);
+    }
+
+    playWrong() {
+        this.playChip(196, 130.81, 0.24, 'sawtooth', 0.09);
+    }
+
+    playObjection() {
+        this.playChip(392.00, 523.25, 0.12, 'square', 0.11, 0);
+        this.playChip(523.25, 783.99, 0.22, 'square', 0.12, 0.08);
+    }
+
+    playGavelStrike() {
+        this.playChip(130, 45, 0.3, 'sawtooth', 0.22, 0);
+        this.playChip(196, 55, 0.25, 'square', 0.18, 0);
+        this.playChip(440, 440, 0.45, 'square', 0.09, 0.08);
+        this.playChip(554.37, 554.37, 0.45, 'square', 0.09, 0.08);
+        this.playChip(659.25, 659.25, 0.55, 'square', 0.1, 0.08);
+    }
+}
+
+const sound = new PixelSoundEngine();
+
+// --- 2. 16x16 精確像素角色矩陣烘焙引擎 (100% 還原上傳的 7 張 PNG 像素圖) ---
+/*
+ * 像素色碼對照表 (對應上傳圖片的每一格像素)：
+ * . : 透明背景
+ * K : 烏黑頭髮與外袍 (#141414)
+ * G : 外袍深灰暗部摺痕 (#262626)
+ * S : 暖膚色臉龐與雙手 (#fce1c6)
+ * D : 頸部與下巴膚色陰影 (#e8c39e)
+ * T : 角色專屬法袍/制服前襟主色 (由角色設定帶入)
+ * H : 角色專屬法袍/制服下擺深色 (由角色設定帶入)
+ */
+const SPRITE_MATRIX_16X16 = [
+    "......KKKK......", // Row 0
+    "....KKKKKKKK....", // Row 1
+    "...KKKKKKKKKK...", // Row 2
+    "..KKKKKSSKKKKK..", // Row 3 (中分瀏海露出額頭膚色)
+    "..KKKKKSSKKKKKK.", // Row 4
+    "..KKKKSSSSKKKKK.", // Row 5 (瀏海遮住上半眼部，呈現酷帥神秘感)
+    "...SSSSSSSSSSS..", // Row 6 (雙耳與臉頰)
+    "....SSSSSSSSS...", // Row 7
+    ".....DDDDDDD....", // Row 8 (下巴陰影)
+    ".....KKKSKKK....", // Row 9 (衣領與脖子)
+    "...GGKTTTTTKGG..", // Row 10 (黑袍雙肩與專屬彩色前襟)
+    "..GKKTTTTTTTKGG.", // Row 11 (黑袍長袖與雙側彩色鑲邊)
+    "..GKKTTTKTTTKGG.", // Row 12 (中央黑線分隔雙側色帶)
+    "..SS.TTTKTTT.SS.", // Row 13 (雙手膚色露出)
+    "...KKTTTKTTTKK..", // Row 14 (袍擺延伸)
+    "..GKKHHHKHHHKKG."  // Row 15 (底部袍擺與深色邊緣)
+];
+
+// 實習觀察員 (玩家) 專屬 16x16 像素造型：藍色見習西裝 + 金色徽章
+const PLAYER_MATRIX_16X16 = [
+    "......KKKK......",
+    "....KKKKKKKK....",
+    "...KKKKKKKKKK...",
+    "..KKKKKSSKKKKK..",
+    "..KKKKKSSKKKKKK.",
+    "..KKKKSSSSKKKKK.",
+    "...SSSSSSSSSSS..",
+    "....SSSSSSSSS...",
+    ".....DDDDDDD....",
+    ".....BBBSBBB....",
+    "...BBBWBBBWBBB..",
+    "..BBBBWBYBWBBBB.",
+    "..BBBBWBBBWBBBB.",
+    "..SS.BBBBBBB.SS.",
+    "...BBBBBBBBBBB..",
+    "..KBBK.....KBBK."
+];
+
+const bakedSprites = {}; // cacheKey -> HTMLCanvasElement
+
+function bakePixelSprite(key, matrix, trimColor, hemColor) {
+    if (bakedSprites[key]) return bakedSprites[key];
+
+    const off = document.createElement('canvas');
+    off.width = 16;
+    off.height = 16;
+    const octx = off.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+
+    const palette = {
+        'K': '#141414',
+        'G': '#2b2b2b',
+        'S': '#fce1c6',
+        'D': '#e5be97',
+        'T': trimColor,
+        'H': hemColor,
+        'B': '#1d4ed8', // 玩家見習藍西裝
+        'W': '#f8fafc', // 白襯衫領
+        'Y': '#fbbf24'  // 金色實習徽章
+    };
+
+    for (let r = 0; r < 16; r++) {
+        const rowStr = matrix[r];
+        for (let c = 0; c < 16; c++) {
+            const ch = rowStr[c];
+            if (ch !== '.' && palette[ch]) {
+                octx.fillStyle = palette[ch];
+                octx.fillRect(c, r, 1, 1);
+            }
+        }
+    }
+
+    bakedSprites[key] = off;
+    return off;
+}
+
+// --- 3. 台灣法律系統 7 大角色完整資料 (精準對應 7 張上傳圖片配色) ---
+const LEGAL_ROLES = [
+    {
+        id: 'public_officer',
+        stage: 1,
+        name: '公設人 陳大衛',
+        title: '公設人 (Court Attendant / Bailiff)',
+        badge: '紅邊制服 • 秩序與安全引導',
+        badgeColor: 'bg-red-950 text-red-300 border-red-500',
+        uniform: '黑袍紅邊制服（對應 公設人.png 紅黑配色）',
+        trimColor: '#e53935',
+        hemColor: '#b71c1c',
+        clueIcon: '🛂',
+        clueName: '公設人安檢與秩序紀錄',
+        x: 600,
+        y: 675,
+        facing: 1,
+        summary: '負責法院公共服務引導、入口安全檢查、維持法庭秩序、提解與戒護人犯及送達司法文書，是守護法庭莊嚴與民眾洽公的第一線人員。',
+        funFact: '進入台灣法庭旁聽必須通過入口安檢門，且依據《法院組織法》，未經審判長許可，法庭內嚴禁錄音、錄影或拍照喔！',
+        storyIntro: [
+            '站住！歡迎來到台灣地方法院第一法庭。我是負責入口秩序與公共安全引導的【公設人】陳大衛！',
+            '我們的職責是執行法院安全檢查、引導當事人與旁聽民眾報到、維持法庭莊嚴秩序，確保審判程序不受干擾。',
+            '今天庭上正在審理「博物館古董懷錶失竊疑雲」一案。進入法庭見習前，先幫我完成這項【法庭安檢違禁品辨識】吧！'
+        ],
+        challenge: {
+            tag: '【STAGE 1 挑戰：法庭入口安全檢查】',
+            question: '有一位旁聽民眾準備進入法庭，隨身包包裡有以下物品，身為法庭安全人員「絕對不能」讓他帶入法庭私自使用的是哪一項？',
+            options: [
+                {
+                    text: 'A. 隱藏式錄音筆與偷拍眼鏡（未經許可錄音錄影）',
+                    correct: true,
+                    feedback: '完全正確！依據《法院組織法》，未經審判長許可，旁聽民眾不得在法庭內錄音、錄影或攝影，危險物品也必須交由安檢人員保管！'
+                },
+                {
+                    text: 'B. 紙本筆記本與原子筆（記錄開庭重點）',
+                    correct: false,
+                    feedback: '旁聽民眾攜帶紙筆抄寫筆記是合法允許的喔；但未經許可的「錄音錄影設備」或危險物品是嚴格禁止的！'
+                },
+                {
+                    text: 'C. 法院寄發的開庭通知書與國民身分證',
+                    correct: false,
+                    feedback: '那是確認身分與報到必備的合法文件喔！再看看哪一項會違反法庭秩序？'
+                }
+            ]
+        },
+        outro: '判斷非常精準！這是【公設人安檢與秩序紀錄】，記載了案發當天進出人員的時間。請往法庭前方的【書記官席】前進吧！'
+    },
+    {
+        id: 'clerk',
+        stage: 2,
+        name: '書記官 林雅婷',
+        title: '書記官 (Court Clerk)',
+        badge: '灰黑邊法袍 • 庭審靈魂紀錄者',
+        badgeColor: 'bg-zinc-800 text-zinc-200 border-zinc-400',
+        uniform: '黑袍灰黑邊法袍（對應 書記官.png 灰黑配色）',
+        trimColor: '#545454',
+        hemColor: '#383838',
+        clueIcon: '📝',
+        clueName: '書記官庭審筆錄',
+        x: 600,
+        y: 325,
+        facing: 1,
+        summary: '開庭時坐在法官席正前方，負責即時製作「庭審筆錄」、編整訴訟卷宗、管理開庭期日與核發判決正本，是法官最得力的左右手。',
+        funFact: '書記官的法袍是「黑袍黑邊（深灰邊）」！在刑事訴訟法上，只有經過書記官依法製作的筆錄，才具備「公文書」的法定證明力！',
+        storyIntro: [
+            '你好，實習觀察員！我是坐在審判台正前方的【書記官】林雅婷，你看我法袍上的「灰黑色鑲邊」，代表忠實客觀的紀錄精神。',
+            '開庭時法官、檢察官與律師的每一句攻防，都必須由我即時速記製作成具備法律效力的「筆錄」，同時我也負責整理卷宗與核發判決正本。',
+            '剛才博物館管理員作證時講得太快了，請幫我把這段證詞整理成客觀精準的【庭審筆錄】吧！'
+        ],
+        challenge: {
+            tag: '【STAGE 2 挑戰：庭審筆錄精準速記】',
+            question: '證人激動地說：「哎呀！昨天晚上八點整，我親眼看到穿紅色外套的人影從展覽室跑出來，手裡還抓著一條金色鍊子！」筆錄應如何客觀記載？',
+            options: [
+                {
+                    text: 'A. 記載：「證人真是太震驚了，他覺得那個紅衣小偷一定就是兇手！」',
+                    correct: false,
+                    feedback: '不行喔！書記官製作筆錄必須「客觀忠實陳述事實」，不能擅自加入主觀情緒或替證人下定論！'
+                },
+                {
+                    text: 'B. 記載：「證人陳稱：昨晚20時許，目擊一名著紅色外套者自展覽室跑出，手持金色鍊狀物。」',
+                    correct: true,
+                    feedback: '太專業了！將口語去蕪存菁，精準記錄「時間、地點、目擊客觀特徵」，這就是標準的法院筆錄格式！'
+                },
+                {
+                    text: 'C. 記載：「昨晚有人偷了懷錶，詳細時間證人記不太清楚。」',
+                    correct: false,
+                    feedback: '這樣會遺漏關鍵的時間（晚上八點）與衣著特徵（紅色外套），筆錄必須精確記錄證人所述重點喔！'
+                }
+            ]
+        },
+        outro: '太感謝你了！這份【書記官庭審筆錄】已經歸檔完畢，影本交給你當線索。接下來請到證人席旁找【通譯】先生！'
+    },
+    {
+        id: 'interpreter',
+        stage: 3,
+        name: '通譯 巴奈・卡照',
+        title: '通譯 (Court Interpreter)',
+        badge: '棕邊法袍 • 跨越語言的橋樑',
+        badgeColor: 'bg-amber-950 text-amber-300 border-amber-500',
+        uniform: '黑袍棕邊服裝（對應 通譯.png 棕黑配色）',
+        trimColor: '#6d4c24',
+        hemColor: '#4e3416',
+        clueIcon: '🌐',
+        clueName: '通譯精準譯文',
+        x: 765,
+        y: 365,
+        facing: -1,
+        summary: '當訴訟當事人或證人為外籍人士、原住民族、使用方言或為聽語障人士時，負責進行雙向精準口譯或手語翻譯，確保憲法保障的訴訟聽審權。',
+        funFact: '台灣法院建置了涵蓋東南亞多國語言、原住民族語、客語、台語及手語的「特約通譯名冊」，哪怕一個字翻錯都可能影響無罪或有罪的判決！',
+        storyIntro: [
+            '你好！我是法庭【通譯】巴奈。當當事人或證人不熟悉國語，或是聽語障朋友出庭時，就由我擔任溝通的橋樑！',
+            '法律用語講究一字千金，通譯必須不增不減、忠實傳達雙方原意，才能保障每個人的訴訟防禦權。',
+            '本案有一位外籍鐘錶顧問用英文作證，請幫我選出最符合法律原意的翻譯！'
+        ],
+        challenge: {
+            tag: '【STAGE 3 挑戰：法庭精準語意翻譯】',
+            question: '外籍顧問在證人席說："He merely moved the watch to calibrate its gears; he had no intention of keeping it." 最精準的法庭翻譯是？',
+            options: [
+                {
+                    text: 'A. 「他只是移動這只懷錶來校準齒輪，他完全沒有據為己有的意圖。」',
+                    correct: true,
+                    feedback: '非常精準！在刑法上，「暫時校準」與「不法所有意圖（竊盜罪構成要件）」差異極大，精準翻譯能幫助法官正確適用法律！'
+                },
+                {
+                    text: 'B. 「他承認他偷走了懷錶，因為他很喜歡它的齒輪構造。」',
+                    correct: false,
+                    feedback: '這樣翻譯會變成認罪自白！原句中的 "merely moved"（僅移動）與 "no intention of keeping it"（無佔有意圖）是關鍵無罪證詞！'
+                },
+                {
+                    text: 'C. 「這只懷錶壞掉了，所以他把它帶回家修理。」',
+                    correct: false,
+                    feedback: '原文並未提到懷錶壞掉或帶回家，通譯絕對不能自行腦補添加未說出的事實喔！'
+                }
+            ]
+        },
+        outro: '太棒了！這份【通譯精準譯文】揭示了被告「校準齒輪」的動機。現在請前往法庭左側的公訴人席，拜訪【檢察官】！'
+    },
+    {
+        id: 'prosecutor',
+        stage: 4,
+        name: '檢察官 趙子龍',
+        title: '檢察官 (Prosecutor)',
+        badge: '紫邊法袍 • 國家公益代表人',
+        badgeColor: 'bg-purple-950 text-purple-300 border-purple-400',
+        uniform: '黑袍紫邊法袍（對應 檢察官.png 紫黑配色）',
+        trimColor: '#7c4dff',
+        hemColor: '#512da8',
+        clueIcon: '⚖️',
+        clueName: '檢察官客觀證據鏈',
+        x: 340,
+        y: 445,
+        facing: 1,
+        summary: '代表國家指揮司法警察偵查犯罪、提起公訴、在法庭上實行公訴（舉證被告犯罪事實）並指揮刑事裁判執行；同時負有「客觀義務」，對被告有利與不利之情形應一律注意。',
+        funFact: '檢察官的法袍是「黑袍紫邊」！《刑事訴訟法》規定檢察官必須遵守「客觀義務」，發現對被告有利的證據也要主動向法院提出！',
+        storyIntro: [
+            '你好，見習生！我是代表國家追訴犯罪的【檢察官】趙子龍。你看我法袍上的「紫色鑲邊」，正是檢察官的標誌！',
+            '我的工作包括指揮警方偵查、決定起訴或不起訴，並在法庭上提出證據實行公訴。不過，檢察官並非只追求定罪，我們更負有神聖的「客觀義務」。',
+            '在複查本案卷證時，我們發現了一封關鍵電子郵件，考考你檢察官該如何處理？'
+        ],
+        challenge: {
+            tag: '【STAGE 4 挑戰：舉證責任與檢察官客觀義務】',
+            question: '偵查過程中，檢察官發現修復師確實有「博物館館長授權維修的電子郵件」（對被告有利之證據），依照檢察官的【客觀義務】，應該怎麼做？',
+            options: [
+                {
+                    text: 'A. 為了贏得官司，把這封電子郵件藏起來不讓法院知道。',
+                    correct: false,
+                    feedback: '萬萬不可！隱匿對被告有利的證據嚴重違反檢察官的法定「客觀義務」與司法正義！'
+                },
+                {
+                    text: 'B. 依據《刑事訴訟法》客觀義務，對被告有利與不利之情形一律注意，主動將該郵件呈報法院！',
+                    correct: true,
+                    feedback: '正解！檢察官是「公益代表人」而非單純的勝訴機器，對被告有利及不利的證據都必須客觀呈現，追求真實發現！'
+                },
+                {
+                    text: 'C. 要求被告自己去證明，檢察官完全不負舉證責任。',
+                    correct: false,
+                    feedback: '在刑事訴訟中，「舉證責任」在檢察官身上！檢察官必須提出充分證據證明被告犯罪，不能要求被告自證無罪。'
+                }
+            ]
+        },
+        outro: '你有成為優秀司法官的潛質！這份【檢察官客觀證據鏈】交給你。接下來去法庭右側的辯護人席，先拜訪【律師】！'
+    },
+    {
+        id: 'lawyer',
+        stage: 5,
+        name: '律師 蘇菲亞',
+        title: '委任律師 (Defense Lawyer)',
+        badge: '白邊法袍 • 捍衛人權的盾牌',
+        badgeColor: 'bg-slate-800 text-white border-white',
+        uniform: '黑袍白邊法袍（對應 律師.png 白黑配色）',
+        trimColor: '#f5f5f5',
+        hemColor: '#bdbdbd',
+        clueIcon: '🛡️',
+        clueName: '律師無罪推定辯護狀',
+        x: 840,
+        y: 415,
+        facing: -1,
+        summary: '受當事人委任，在法庭上協助當事人行使防禦權、閱覽卷宗、聲請調查證據、詰問證人，確保審判程序合法與人權保障。',
+        funFact: '民間委任律師的法袍是「黑袍白邊」！象徵潔白無瑕與捍衛清白，在法庭上與檢察官進行「當事人進行主義」的攻防，讓真相越辯越明。',
+        storyIntro: [
+            '你好呀！我是【委任律師】蘇菲亞，我法袍上的「白色鑲邊」象徵為當事人捍衛清白與正當法律程序！',
+            '在法庭上，檢察官代表國家追訴犯罪，而律師則是保護當事人不被冤枉的盾牌。我們透過閱卷、詰問證人，落實「無罪推定原則」。',
+            '剛才庭上有人提出一項「沒有任何客觀證據支持、純屬猜測的傳聞指證」，身為辯護律師該如何主張？'
+        ],
+        challenge: {
+            tag: '【STAGE 5 挑戰：異議！程序正義與無罪推定】',
+            question: '有人主張：「雖然沒有偷竊意圖的證據，但被告看起來神情緊張，所以應該直接判他有罪！」身為律師，你應該依據哪一項核心原則提出強力反駁？',
+            options: [
+                {
+                    text: 'A. 【無罪推定原則】：未經審判證明有罪確定前，推定其為無罪；罪疑唯利被告！',
+                    correct: true,
+                    feedback: '「異議成立！」這正是現代刑事訴訟的基石——無罪推定原則（Presumption of Innocence）。不能僅憑主觀猜測或神情緊張就定人於罪！'
+                },
+                {
+                    text: 'B. 【有罪推定原則】：只要被檢察官起訴，被告就必須自己證明清白。',
+                    correct: false,
+                    feedback: '現代民主法治國家採行的是「無罪推定原則」而非有罪推定喔！舉證責任在於控方（檢察官）。'
+                },
+                {
+                    text: 'C. 【少數服從多數原則】：讓現場旁聽民眾舉手投票決定有沒有罪。',
+                    correct: false,
+                    feedback: '審判必須依據「證據」與「法律」，不能靠旁聽席舉手投票喔！再選一次最核心的法律原則吧！'
+                }
+            ]
+        },
+        outro: '太精彩了！這份【律師無罪推定辯護狀】已經完成。坐在我旁邊身穿「黑袍綠邊」的是國家指派的【公設辯護人】，快去向他請教弱勢辯護制度吧！'
+    },
+    {
+        id: 'public_defender',
+        stage: 6,
+        name: '公設辯護人 林正宇',
+        title: '公設辯護人 (Public Defender)',
+        badge: '綠邊法袍 • 弱勢強制辯護衛士',
+        badgeColor: 'bg-emerald-950 text-emerald-300 border-emerald-400',
+        uniform: '黑袍綠邊法袍（對應 公設辯護人.png 綠黑配色）',
+        trimColor: '#2ecc71',
+        hemColor: '#1e8449',
+        clueIcon: '💚',
+        clueName: '公設辯護人強制辯護意見書',
+        x: 910,
+        y: 485,
+        facing: -1,
+        summary: '隸屬於法院編制的國家公務員（經司法特考及格），專責為「無資力聘請律師的被告」或「最輕本刑三年以上等強制辯護案件」免費提供專業刑事辯護，確保武器平等原則。',
+        funFact: '公設辯護人的法袍是「黑袍綠邊」！與民間「黑袍白邊」的委任律師不同，公設辯護人是國家設置的專職辯護官，不向被告收取任何費用！',
+        storyIntro: [
+            '你好，見習觀察員！我是【公設辯護人】林正宇。你看我法袍上的「綠色鑲邊」，這可是公設辯護人專屬的標誌，象徵為弱勢被告帶來生機與平等！',
+            '民間委任律師穿「白邊」向當事人收費；而我們穿「綠邊」則是國家設置的專職公務員，免費為經濟弱勢或重罪強制辯護案件的被告辯護！',
+            '本案被告是一位清寒的鐘錶學徒，請幫我確認《刑事訴訟法》中關於「強制辯護」的正確觀念！'
+        ],
+        challenge: {
+            tag: '【STAGE 6 挑戰：公設辯護人與武器平等原則】',
+            question: '當被告因經濟貧困無法自行聘請律師，或涉及「最輕本刑為三年以上有期徒刑」等強制辯護案件卻未選任辯護人時，法院應如何保障其權利？',
+            options: [
+                {
+                    text: 'A. 由審判長指定【公設辯護人】或義務辯護律師為其免費辯護，落實憲法訴訟權與武器平等！',
+                    correct: true,
+                    feedback: '完全正確！透過公設辯護人制度，無論貧富都能享有專業法律辯護，避免因不懂法律而受冤屈，這正是司法溫暖的一面！'
+                },
+                {
+                    text: 'B. 因為被告付不出律師費，所以直接剝奪他的辯護權，不用開辯論庭直接判刑。',
+                    correct: false,
+                    feedback: '絕對不行！憲法第 16 條保障人民訴訟權，不能因為經濟弱勢就剝奪辯護機會，這正是設立公設辯護人的目的！'
+                },
+                {
+                    text: 'C. 叫原告或被害人自己兼任被告的辯護律師。',
+                    correct: false,
+                    feedback: '原告與被告立場完全衝突，不能兼任喔！應該由中立專業的「公設辯護人」來為被告辯護！'
+                }
+            ]
+        },
+        outro: '太棒了！這份【公設辯護人強制辯護意見書】也交給你。現在 6 大卷宗線索已全部集齊，請登上中央最高處的審判台，向【法官】報告！'
+    },
+    {
+        id: 'judge',
+        stage: 7,
+        name: '法官 包正明（審判長）',
+        title: '法官／審判長 (Presiding Judge)',
+        badge: '藍邊法袍 • 獨立審判與正義裁決',
+        badgeColor: 'bg-blue-950 text-sky-300 border-sky-400',
+        uniform: '黑袍藍邊法袍（對應 法官.png 藍黑配色）',
+        trimColor: '#2962ff',
+        hemColor: '#1a3fb8',
+        clueIcon: '🔨',
+        clueName: '正義法槌裁決',
+        x: 600,
+        y: 195,
+        facing: 1,
+        summary: '依據憲法第 80 條，法官須超出黨派以外，依據法律獨立審判，不受任何干涉。法官在聽取檢察官與辯護人雙方辯論、調查所有證據後，依自由心證與法律規定作出公正判決。',
+        funFact: '法官的法袍是「黑袍藍邊」，象徵「青天」般的公正與清廉！在合議庭中，通常由 1 位審判長與 2 位陪席法官共同審理重大案件。',
+        storyIntro: [
+            '實習觀察員，你辛苦了！我是本庭審判長【法官】包正明。我法袍上的「藍色鑲邊」，象徵司法如青天般公正無私。',
+            '依憲法規定，法官依據法律「獨立審判」，不受任何行政機關、媒體或輿論干涉。我必須綜合聽取檢察官的舉證與律師、公設辯護人的辯護，才能作出裁決。',
+            '你已經蒐集齊全 6 大卷宗線索。現在，請你做出最終的法律判斷！'
+        ],
+        challenge: {
+            tag: '【FINAL STAGE 7：綜合六大卷宗的公正裁決】',
+            question: '綜合全案證據：學徒修復師係獲得館長郵件授權、僅為校準齒輪而暫時移動懷錶，並無不法所有意圖，且無任何偷竊積極證據。本案應如何判決？',
+            options: [
+                {
+                    text: 'A. 判決【無罪】：本於無罪推定與罪疑唯利被告原則，欠缺竊盜犯意與犯罪積極證據！',
+                    correct: true,
+                    feedback: '判決完全符合法律與證據法則！司法的價值不僅在於懲罰犯罪，更在於保障無辜之人不被冤枉！'
+                },
+                {
+                    text: 'B. 判決【有罪】：雖然沒有證據，但為了平息博物館的怒火還是先關起來再說。',
+                    correct: false,
+                    feedback: '法官依據「法律與證據」獨立審判，絕不能因為外界壓力或沒有證據就判人有罪！請再慎重審視卷宗！'
+                },
+                {
+                    text: 'C. 判決【各打五十大板】：讓博物館館長跟修復師猜拳決定誰贏。',
+                    correct: false,
+                    feedback: '哈哈，法庭可不是猜拳場喔！在證據不足以證明犯罪時，依據無罪推定原則應該怎麼判呢？'
+                }
+            ]
+        },
+        outro: '「本庭宣判：被告無罪！全案審理終結！」—— 實習觀察員，請接下這把像素法槌，為今天的見習敲響代表公平正義的終審之音！'
+    }
+];
+
+// --- 4. 畫布與像素渲染初始化 ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const portraitCanvas = document.getElementById('portraitCanvas');
+const pCtx = portraitCanvas.getContext('2d');
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    ctx.imageSmoothingEnabled = false;
+    pCtx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// 預先烘焙所有 7 位角色與玩家的 16x16 像素精靈
+LEGAL_ROLES.forEach(r => bakePixelSprite(r.id, SPRITE_MATRIX_16X16, r.trimColor, r.hemColor));
+bakePixelSprite('player', PLAYER_MATRIX_16X16, '#1d4ed8', '#1e3a8a');
+
+// 在開始畫面繪製 7 位角色一字排開的像素陣容預覽
+function renderTitleLineup() {
+    const lineupCanvas = document.getElementById('previewLineupCanvas');
+    if (!lineupCanvas) return;
+    const lctx = lineupCanvas.getContext('2d');
+    lctx.imageSmoothingEnabled = false;
+    lctx.clearRect(0, 0, lineupCanvas.width, lineupCanvas.height);
+
+    const spacing = 62;
+    const startX = 44;
+    LEGAL_ROLES.forEach((role, idx) => {
+        const cx = startX + idx * spacing;
+        const spr = bakePixelSprite(role.id, SPRITE_MATRIX_16X16, role.trimColor, role.hemColor);
+
+        // 像素腳下陰影
+        lctx.fillStyle = 'rgba(0,0,0,0.5)';
+        lctx.fillRect(cx - 14, 52, 28, 6);
+
+        // 放大 3 倍繪製 16x16 像素圖 (48x48)
+        lctx.drawImage(spr, cx - 24, 6, 48, 48);
+
+        // 職稱標籤
+        lctx.fillStyle = '#fde68a';
+        lctx.font = '11px "DotGothic16", monospace';
+        lctx.textAlign = 'center';
+        lctx.fillText(role.title.split(' ')[0], cx, 71);
+    });
+}
+
+// 繪製帶動畫的 16x16 像素角色 (無模糊、純整數像素縮放)
+function drawPixelSpriteCharacter(targetCtx, opts) {
+    const {
+        spriteKey,
+        x = 0,
+        y = 0,
+        pixelScale = 3.5, // 16 * 3.5 = 56px
+        facing = 1,
+        animTime = 0,
+        isMoving = false
+    } = opts;
+
+    const spr = bakedSprites[spriteKey];
+    if (!spr) return;
+
+    const drawW = Math.round(16 * pixelScale);
+    const drawH = Math.round(16 * pixelScale);
+
+    // 步進式像素呼吸與走路彈跳 (16-Bit 階梯動畫感)
+    const walkStep = isMoving ? Math.round(Math.abs(Math.sin(animTime * 14)) * 5) : 0;
+    const idleStep = !isMoving ? Math.round(Math.sin(animTime * 3.2) * 1.5) : 0;
+    const bobY = -walkStep - idleStep;
+
+    targetCtx.save();
+    targetCtx.imageSmoothingEnabled = false;
+    targetCtx.translate(Math.round(x), Math.round(y));
+
+    // 像素矩形陰影
+    targetCtx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shW = Math.round(drawW * 0.62);
+    targetCtx.fillRect(-Math.round(shW / 2), 14, shW, 6);
+
+    // 水平翻轉與上下彈跳
+    targetCtx.translate(0, bobY);
+    targetCtx.scale(facing, 1);
+
+    targetCtx.drawImage(spr, -Math.round(drawW / 2), -drawH + 18, drawW, drawH);
+    targetCtx.restore();
+}
+
+// --- 5. 全像素化台灣地方法院 2D 地圖 ---
+class PixelCourtroomMap {
+    constructor() {
+        this.w = 1200;
+        this.h = 840;
+        this.obstacles = [
+            { x: 430, y: 120, w: 340, h: 65 },  // 審判台 (法官)
+            { x: 470, y: 265, w: 260, h: 48 },  // 書記官席
+            { x: 250, y: 400, w: 145, h: 90 },  // 公訴人席 (檢察官)
+            { x: 795, y: 395, w: 165, h: 95 },  // 辯護席 (律師 & 公設辯護人)
+            { x: 735, y: 315, w: 75, h: 45 },   // 證人/通譯席
+            { x: 280, y: 575, w: 240, h: 28 },
+            { x: 680, y: 575, w: 240, h: 28 },
+            { x: 280, y: 635, w: 240, h: 28 },
+            { x: 680, y: 635, w: 240, h: 28 }
+        ];
+    }
+
+    draw(ctx) {
+        ctx.imageSmoothingEnabled = false;
+
+        // 1. 外圍深色像素磚牆底色
+        ctx.fillStyle = '#18110d';
+        ctx.fillRect(0, 0, this.w, this.h);
+
+        const pad = 56;
+        const innerW = this.w - pad * 2;
+        const innerH = this.h - pad * 2;
+
+        // 2. 16-Bit 像素實木拼接地板 (32x32 像素磚格)
+        const tile = 32;
+        for (let tx = pad; tx < this.w - pad; tx += tile) {
+            for (let ty = pad; ty < this.h - pad; ty += tile) {
+                const checker = ((Math.floor(tx / tile) + Math.floor(ty / tile)) % 2 === 0);
+                ctx.fillStyle = checker ? '#543825' : '#4a301f';
+                ctx.fillRect(tx, ty, tile, tile);
+
+                // 像素木紋高光與暗線
+                ctx.fillStyle = '#3b2416';
+                ctx.fillRect(tx, ty + tile - 2, tile, 2);
+                ctx.fillStyle = '#63432d';
+                ctx.fillRect(tx + 4, ty + 6, 12, 2);
+            }
+        }
+
+        // 3. 中央像素紅地毯走道 (帶金色像素鑲邊)
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(544, 220, 112, 540);
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(552, 220, 96, 540);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(544, 220, 4, 540);
+        ctx.fillRect(652, 220, 4, 540);
+
+        // 4. 北牆像素護壁板與像素天平國徽
+        ctx.fillStyle = '#2b1b12';
+        ctx.fillRect(pad, pad, innerW, 68);
+        ctx.fillStyle = '#1a0f0a';
+        ctx.fillRect(pad, pad + 64, innerW, 4);
+
+        // 四周雙層像素牆壁邊框
+        ctx.strokeStyle = '#b48a55';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(pad, pad, innerW, innerH);
+        ctx.strokeStyle = '#140d09';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(pad - 4, pad - 4, innerW + 8, innerH + 8);
+
+        // 審判台後方像素壁掛徽章
+        this.drawPixelEmblem(ctx, 600, 90);
+
+        // 5. 像素法庭家具與桌牌
+        this.drawPixelDesk(ctx, 430, 120, 340, 65, '#3b2316', '#f59e0b', '審判席（法官）');
+        this.drawPixelDesk(ctx, 470, 265, 260, 48, '#4a2c1b', '#94a3b8', '書記官席');
+        this.drawPixelDesk(ctx, 250, 400, 145, 90, '#4a2c1b', '#a855f7', '公訴人席（檢察官）');
+        this.drawPixelDesk(ctx, 795, 395, 165, 95, '#4a2c1b', '#2ecc71', '辯護席（律師/公設辯護人）');
+        this.drawPixelDesk(ctx, 735, 315, 75, 45, '#5c3824', '#d97706', '通譯/證人');
+
+        // 旁聽區木柵欄 (像素方塊柵欄)
+        ctx.fillStyle = '#78472a';
+        ctx.fillRect(140, 535, 395, 12);
+        ctx.fillRect(665, 535, 395, 12);
+        ctx.fillStyle = '#3b2011';
+        ctx.fillRect(140, 545, 395, 4);
+        ctx.fillRect(665, 545, 395, 4);
+
+        // 旁聽長椅
+        this.drawPixelBench(ctx, 280, 575, 240, 28);
+        this.drawPixelBench(ctx, 680, 575, 240, 28);
+        this.drawPixelBench(ctx, 280, 635, 240, 28);
+        this.drawPixelBench(ctx, 680, 635, 240, 28);
+
+        // 入口像素安檢門
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(536, 710, 128, 16);
+        ctx.strokeStyle = '#60a5fa';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(536, 710, 128, 16);
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '12px "DotGothic16", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('[ 法庭入口安檢門 ]', 600, 742);
+
+        // 四角像素盆栽
+        this.drawPixelPlant(ctx, 110, 155);
+        this.drawPixelPlant(ctx, 1090, 155);
+        this.drawPixelPlant(ctx, 110, 735);
+        this.drawPixelPlant(ctx, 1090, 735);
+    }
+
+    drawPixelEmblem(ctx, cx, cy) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-24, -24, 48, 48);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-24, -24, 48, 48);
+        // 像素天平圖案
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-2, -14, 4, 28);
+        ctx.fillRect(-14, 12, 28, 4);
+        ctx.fillRect(-16, -10, 32, 3);
+        ctx.fillRect(-18, -7, 8, 6);
+        ctx.fillRect(10, -7, 8, 6);
+        ctx.restore();
+    }
+
+    drawPixelDesk(ctx, x, y, w, h, color, borderColor, label) {
+        ctx.save();
+        // 像素硬陰影
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(x + 6, y + 6, w, h);
+
+        // 桌面主體
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+
+        // 雙層像素邊框
+        ctx.strokeStyle = '#140d09';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x, y, w, h);
+
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+
+        // 桌牌文字
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '12px "DotGothic16", "Noto Sans TC", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + w / 2, y + h / 2);
+        ctx.restore();
+    }
+
+    drawPixelBench(ctx, x, y, w, h) {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(x + 4, y + 4, w, h);
+        ctx.fillStyle = '#6e4026';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#29150b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, w, h);
+    }
+
+    drawPixelPlant(ctx, x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(-14, 12, 28, 8);
+        // 像素花盆
+        ctx.fillStyle = '#9a3412';
+        ctx.fillRect(-12, 0, 24, 14);
+        ctx.strokeStyle = '#1c0a00';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-12, 0, 24, 14);
+        // 像素綠葉方塊
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(-14, -16, 28, 16);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(-10, -22, 20, 12);
+        ctx.restore();
+    }
+}
+
+// --- 6. 輸入與互動事件 ---
+const keys = {};
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (game.state === 'EXPLORE' && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) {
+        e.preventDefault();
+        game.tryInteractNearby();
+    } else if (game.state === 'DIALOGUE' && (e.code === 'Space' || e.code === 'Enter')) {
+        const firstBtn = document.querySelector('#dlg-options button');
+        if (firstBtn) firstBtn.click();
+    }
+});
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+function handlePointerInput(clientX, clientY) {
+    if (game.state !== 'EXPLORE') return;
+    sound.init();
+
+    const worldX = clientX + game.camera.x - width / 2;
+    const worldY = clientY + game.camera.y - height / 2;
+
+    for (const npc of game.npcs) {
+        if (Math.hypot(worldX - npc.x, worldY - npc.y) < 48) {
+            if (Math.hypot(game.player.x - npc.x, game.player.y - npc.y) < 88) {
+                game.openDialogue(npc);
+                return;
+            }
+            game.player.targetX = npc.x;
+            game.player.targetY = npc.y + 42;
+            game.player.autoInteractNpc = npc;
+            game.addRipple(npc.x, npc.y + 12, '#fbbf24');
+            return;
+        }
+    }
+
+    const clampedX = Math.max(85, Math.min(game.map.w - 85, worldX));
+    const clampedY = Math.max(145, Math.min(game.map.h - 80, worldY));
+    game.player.targetX = clampedX;
+    game.player.targetY = clampedY;
+    game.player.autoInteractNpc = null;
+    game.addRipple(clampedX, clampedY, '#38bdf8');
+}
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) handlePointerInput(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) {
+        handlePointerInput(e.touches[0].clientX, e.touches[0].clientY);
+    }
+}, { passive: true });
+
+// --- 7. 主遊戲控制器 ---
+class PixelCourtroomGame {
+    constructor() {
+        this.state = 'MENU';
+        this.totalTime = 0;
+        this.currentStageIndex = 0;
+        this.unlockedIds = new Set();
+
+        this.map = new PixelCourtroomMap();
+        this.player = {
+            x: 600,
+            y: 765,
+            radius: 16,
+            speed: 245,
+            facing: 1,
+            isMoving: false,
+            targetX: null,
+            targetY: null,
+            autoInteractNpc: null,
+            stepTimer: 0,
+            dustTimer: 0
+        };
+
+        this.npcs = LEGAL_ROLES.map(role => ({ ...role }));
+        this.camera = { x: 600, y: 650 };
+        this.ripples = [];
+        this.particles = [];
+        this.shakeTime = 0;
+
+        this.activeNpc = null;
+        this.dialoguePhase = 'INTRO';
+        this.storyLineIndex = 0;
+        this.fullText = '';
+        this.displayedChars = 0;
+        this.typeTimer = 0;
+        this.portraitAnimTime = 0;
+    }
+
+    startGame() {
+        sound.init();
+        this.state = 'EXPLORE';
+        this.currentStageIndex = 0;
+        this.unlockedIds.clear();
+        this.player.x = 600;
+        this.player.y = 765;
+        this.player.targetX = null;
+        this.player.targetY = null;
+        this.camera.x = this.player.x;
+        this.camera.y = this.player.y - 80;
+
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('victory-screen').classList.add('hidden');
+        document.getElementById('hud-top').classList.remove('hidden');
+        document.getElementById('hud-bottom').classList.remove('hidden');
+
+        this.updateQuestHUD();
+    }
+
+    addRipple(x, y, color) {
+        this.ripples.push({ x, y, size: 8, maxSize: 32, color, life: 0.35, maxLife: 0.35 });
+    }
+
+    spawnPixelParticles(x, y, color = '#fbbf24', count = 20) {
+        for (let i = 0; i < count; i++) {
+            const a = (Math.PI * 2 / count) * i + Math.random() * 0.3;
+            const spd = 60 + Math.random() * 130;
+            this.particles.push({
+                x, y,
+                vx: Math.cos(a) * spd,
+                vy: Math.sin(a) * spd - 35,
+                color: i % 2 === 0 ? color : '#ffffff',
+                size: 4,
+                life: 0.65,
+                maxLife: 0.65
+            });
+        }
+    }
+
+    updateQuestHUD() {
+        const count = this.unlockedIds.size;
+        document.getElementById('progress-count').textContent = count;
+
+        for (let i = 0; i < 6; i++) {
+            const slot = document.getElementById(`clue-slot-${i}`);
+            const role = LEGAL_ROLES[i];
+            if (slot && role) {
+                if (this.unlockedIds.has(role.id)) {
+                    slot.classList.remove('opacity-35');
+                    slot.classList.add('bg-amber-800', 'border-amber-300');
+                    slot.title = `已取得：${role.clueName}`;
+                } else {
+                    slot.classList.add('opacity-35');
+                    slot.classList.remove('bg-amber-800', 'border-amber-300');
+                }
+            }
+        }
+
+        if (this.currentStageIndex < LEGAL_ROLES.length) {
+            const target = LEGAL_ROLES[this.currentStageIndex];
+            document.getElementById('stage-label').textContent = `STAGE ${target.stage}/7`;
+            document.getElementById('quest-objective').textContent = `前往與【${target.title.split(' ')[0]}】對話並完成調查`;
+        } else {
+            document.getElementById('stage-label').textContent = 'CLEAR!';
+            document.getElementById('quest-objective').textContent = '恭喜成為榮譽法律見習官！';
+        }
+    }
+
+    tryInteractNearby() {
+        let closest = null;
+        let minDist = 88;
+        for (const npc of this.npcs) {
+            const d = Math.hypot(this.player.x - npc.x, this.player.y - npc.y);
+            if (d < minDist) {
+                minDist = d;
+                closest = npc;
+            }
+        }
+        if (closest) this.openDialogue(closest);
+    }
+
+    openDialogue(npc) {
+        this.state = 'DIALOGUE';
+        this.player.isMoving = false;
+        this.player.targetX = null;
+        this.activeNpc = npc;
+
+        npc.facing = this.player.x >= npc.x ? 1 : -1;
+        this.player.facing = npc.x >= this.player.x ? 1 : -1;
+
+        document.getElementById('hud-bottom').classList.add('hidden');
+        document.getElementById('dialogue-overlay').classList.remove('hidden');
+
+        document.getElementById('dlg-name').textContent = npc.name;
+        const badgeEl = document.getElementById('dlg-role-badge');
+        badgeEl.textContent = npc.badge;
+        badgeEl.className = `inline-block text-[11px] px-2 py-0.5 border-2 mt-1 ${npc.badgeColor}`;
+
+        const targetRole = LEGAL_ROLES[this.currentStageIndex];
+
+        if (this.unlockedIds.has(npc.id)) {
+            this.dialoguePhase = 'REVISIT';
+            document.getElementById('dlg-tag').textContent = `【已解鎖檔案：${npc.title}】`;
+            this.setDialogueText(`${npc.summary}\n💡 法庭冷知識：${npc.funFact}`);
+            this.renderOptions([
+                { label: '繼續探索法庭', primary: true, action: () => this.closeDialogue() }
+            ]);
+        } else if (targetRole && npc.id === targetRole.id) {
+            this.dialoguePhase = 'INTRO';
+            this.storyLineIndex = 0;
+            document.getElementById('dlg-tag').textContent = `【STAGE ${npc.stage}：認識 ${npc.title}】`;
+            this.setDialogueText(npc.storyIntro[0]);
+            this.renderNextStoryButton();
+        } else {
+            this.dialoguePhase = 'LOCKED';
+            document.getElementById('dlg-tag').textContent = '【調查順序提示】';
+            this.setDialogueText(`你好，實習生！在向我請益之前，請先依照法庭程序前往尋找【${targetRole.title.split(' ')[0]}】完成調查喔！`);
+            this.renderOptions([
+                { label: `好的，我這就去找 ${targetRole.title.split(' ')[0]}`, primary: true, action: () => this.closeDialogue() }
+            ]);
+        }
+    }
+
+    setDialogueText(text) {
+        this.fullText = text;
+        this.displayedChars = 0;
+        this.typeTimer = 0;
+        document.getElementById('dlg-text').textContent = '';
+    }
+
+    renderNextStoryButton() {
+        this.renderOptions([
+            {
+                label: '繼續聆聽 ▶',
+                primary: true,
+                action: () => {
+                    if (this.displayedChars < this.fullText.length) {
+                        this.displayedChars = this.fullText.length;
+                        document.getElementById('dlg-text').textContent = this.fullText;
+                        return;
+                    }
+                    this.storyLineIndex++;
+                    if (this.storyLineIndex < this.activeNpc.storyIntro.length) {
+                        this.setDialogueText(this.activeNpc.storyIntro[this.storyLineIndex]);
+                    } else {
+                        this.startChallenge();
+                    }
+                }
+            }
+        ]);
+    }
+
+    startChallenge() {
+        this.dialoguePhase = 'CHALLENGE';
+        const ch = this.activeNpc.challenge;
+        document.getElementById('dlg-tag').textContent = ch.tag;
+        this.setDialogueText(ch.question);
+
+        const opts = ch.options.map(opt => ({
+            label: opt.text,
+            primary: false,
+            action: () => {
+                if (opt.correct) {
+                    sound.playSuccess();
+                    this.dialoguePhase = 'OUTRO';
+                    this.unlockedIds.add(this.activeNpc.id);
+                    this.currentStageIndex++;
+                    this.updateQuestHUD();
+                    this.spawnPixelParticles(this.activeNpc.x, this.activeNpc.y - 16, this.activeNpc.trimColor, 24);
+
+                    document.getElementById('dlg-tag').textContent = `✅ 挑戰成功！解鎖【${this.activeNpc.title.split(' ')[0]}】與線索【${this.activeNpc.clueName}】`;
+                    this.setDialogueText(`${opt.feedback}\n\n${this.activeNpc.outro}`);
+
+                    if (this.activeNpc.id === 'lawyer') sound.playObjection();
+
+                    if (this.activeNpc.id === 'judge') {
+                        this.renderOptions([
+                            {
+                                label: '🔨 接過法槌，敲響正義終審之音！',
+                                primary: true,
+                                action: () => this.triggerGavelFinale()
+                            }
+                        ]);
+                    } else {
+                        this.renderOptions([
+                            {
+                                label: '收下卷宗線索，前往下一關 ▶',
+                                primary: true,
+                                action: () => this.closeDialogue()
+                            }
+                        ]);
+                    }
+                } else {
+                    sound.playWrong();
+                    this.setDialogueText(`❌ 再思考看看喔！\n${opt.feedback}\n\n問題：${ch.question}`);
+                }
+            }
+        }));
+        this.renderOptions(opts);
+    }
+
+    triggerGavelFinale() {
+        sound.playGavelStrike();
+        this.shakeTime = 0.45;
+        this.spawnPixelParticles(this.activeNpc.x, this.activeNpc.y, '#fbbf24', 36);
+        this.closeDialogue();
+
+        setTimeout(() => {
+            this.state = 'VICTORY';
+            document.getElementById('hud-top').classList.add('hidden');
+            document.getElementById('hud-bottom').classList.add('hidden');
+            document.getElementById('victory-screen').classList.remove('hidden');
+        }, 700);
+    }
+
+    renderOptions(buttons) {
+        const container = document.getElementById('dlg-options');
+        container.innerHTML = '';
+        buttons.forEach(btn => {
+            const el = document.createElement('button');
+            el.className = btn.primary
+                ? 'pixel-btn w-full py-2.5 px-4 text-sm text-white text-center cursor-pointer'
+                : 'pixel-choice w-full py-2 px-4 text-xs sm:text-sm text-amber-100 text-left cursor-pointer';
+            el.textContent = btn.label;
+            el.addEventListener('click', btn.action);
+            container.appendChild(el);
+        });
+    }
+
+    closeDialogue() {
+        document.getElementById('dialogue-overlay').classList.add('hidden');
+        if (this.state !== 'VICTORY') {
+            this.state = 'EXPLORE';
+            document.getElementById('hud-bottom').classList.remove('hidden');
+        }
+        this.activeNpc = null;
+    }
+
+    update(dt) {
+        this.totalTime += dt;
+        if (this.shakeTime > 0) this.shakeTime -= dt;
+
+        // 對話打字機與像素立繪動畫
+        if (this.state === 'DIALOGUE' && this.activeNpc) {
+            this.portraitAnimTime += dt;
+            if (this.displayedChars < this.fullText.length) {
+                this.typeTimer += dt;
+                if (this.typeTimer >= 0.022) {
+                    this.typeTimer = 0;
+                    this.displayedChars++;
+                    document.getElementById('dlg-text').textContent = this.fullText.slice(0, this.displayedChars);
+                    if (this.displayedChars % 3 === 0) sound.playBlip();
+                }
+            }
+            this.drawPortrait();
+        }
+
+        // 像素波紋與方塊粒子更新
+        for (let i = this.ripples.length - 1; i >= 0; i--) {
+            const r = this.ripples[i];
+            r.life -= dt;
+            r.size = 8 + (r.maxSize - 8) * (1 - r.life / r.maxLife);
+            if (r.life <= 0) this.ripples.splice(i, 1);
+        }
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 180 * dt;
+            p.life -= dt;
+            if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        if (this.state !== 'EXPLORE') return;
+
+        // 玩家移動
+        let mx = 0, my = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+        if (mx !== 0 || my !== 0) {
+            this.player.targetX = null;
+            this.player.autoInteractNpc = null;
+            const len = Math.hypot(mx, my);
+            mx /= len;
+            my /= len;
+            this.movePlayer(mx * this.player.speed * dt, my * this.player.speed * dt);
+            this.player.isMoving = true;
+            if (mx !== 0) this.player.facing = mx > 0 ? 1 : -1;
+        } else if (this.player.targetX !== null && this.player.targetY !== null) {
+            const dx = this.player.targetX - this.player.x;
+            const dy = this.player.targetY - this.player.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 6) {
+                const step = Math.min(dist, this.player.speed * dt);
+                this.movePlayer((dx / dist) * step, (dy / dist) * step);
+                this.player.isMoving = true;
+                if (Math.abs(dx) > 2) this.player.facing = dx > 0 ? 1 : -1;
+            } else {
+                this.player.targetX = null;
+                this.player.isMoving = false;
+                if (this.player.autoInteractNpc) {
+                    const target = this.player.autoInteractNpc;
+                    this.player.autoInteractNpc = null;
+                    this.openDialogue(target);
+                }
+            }
+        } else {
+            this.player.isMoving = false;
+        }
+
+        // 走路像素塵土粒子與腳步聲
+        if (this.player.isMoving) {
+            this.player.stepTimer -= dt;
+            if (this.player.stepTimer <= 0) {
+                this.player.stepTimer = 0.26;
+                sound.playStep();
+            }
+            this.player.dustTimer -= dt;
+            if (this.player.dustTimer <= 0) {
+                this.player.dustTimer = 0.16;
+                this.particles.push({
+                    x: this.player.x + (Math.random() - 0.5) * 10,
+                    y: this.player.y + 15,
+                    vx: (Math.random() - 0.5) * 25,
+                    vy: -18,
+                    color: 'rgba(254, 243, 199, 0.6)',
+                    size: 4,
+                    life: 0.28,
+                    maxLife: 0.28
+                });
+            }
+        }
+
+        this.camera.x += (this.player.x - this.camera.x) * 7 * dt;
+        this.camera.y += ((this.player.y - 45) - this.camera.y) * 7 * dt;
+    }
+
+    movePlayer(dx, dy) {
+        const nextX = this.player.x + dx;
+        const nextY = this.player.y + dy;
+        if (!this.checkCollision(nextX, this.player.y)) this.player.x = nextX;
+        if (!this.checkCollision(this.player.x, nextY)) this.player.y = nextY;
+    }
+
+    checkCollision(px, py) {
+        const r = this.player.radius;
+        if (px < 76 || px > this.map.w - 76 || py < 135 || py > this.map.h - 72) return true;
+        for (const box of this.map.obstacles) {
+            const cx = Math.max(box.x, Math.min(px, box.x + box.w));
+            const cy = Math.max(box.y, Math.min(py, box.y + box.h));
+            if (Math.hypot(px - cx, py - cy) < r) return true;
+        }
+        return false;
+    }
+
+    drawPortrait() {
+        pCtx.imageSmoothingEnabled = false;
+        pCtx.clearRect(0, 0, 96, 96);
+        if (!this.activeNpc) return;
+
+        // 16x16 精靈放大 5 倍 (80x80) 顯示在頭像框正中央
+        drawPixelSpriteCharacter(pCtx, {
+            spriteKey: this.activeNpc.id,
+            x: 48,
+            y: 72,
+            pixelScale: 5,
+            facing: 1,
+            animTime: this.portraitAnimTime,
+            isMoving: false
+        });
+    }
+
+    draw() {
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#110d0a';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.save();
+        let shakeX = 0, shakeY = 0;
+        if (this.shakeTime > 0) {
+            shakeX = Math.round((Math.random() - 0.5) * 14);
+            shakeY = Math.round((Math.random() - 0.5) * 14);
+        }
+        ctx.translate(
+            Math.round(width / 2 - this.camera.x + shakeX),
+            Math.round(height / 2 - this.camera.y + shakeY)
+        );
+
+        // 1. 全像素化法院地圖
+        this.map.draw(ctx);
+
+        // 2. 像素點擊方框波紋
+        for (const r of this.ripples) {
+            ctx.save();
+            ctx.globalAlpha = r.life / r.maxLife;
+            ctx.strokeStyle = r.color;
+            ctx.lineWidth = 3;
+            const half = Math.round(r.size / 2);
+            ctx.strokeRect(Math.round(r.x - half), Math.round(r.y - half), r.size, r.size);
+            ctx.restore();
+        }
+
+        // 當前關卡目標腳下像素閃爍指示框
+        const currentTarget = LEGAL_ROLES[this.currentStageIndex];
+        if (currentTarget) {
+            const pulse = Math.floor(this.totalTime * 4) % 2 === 0;
+            ctx.save();
+            ctx.strokeStyle = pulse ? '#fbbf24' : '#f59e0b';
+            ctx.lineWidth = 3;
+            const boxW = pulse ? 48 : 42;
+            ctx.strokeRect(
+                Math.round(currentTarget.x - boxW / 2),
+                Math.round(currentTarget.y + 8),
+                boxW,
+                14
+            );
+            ctx.restore();
+        }
+
+        // 3. Y 軸排序繪製所有 16x16 像素角色
+        const renderList = [
+            ...this.npcs.map(n => ({ type: 'npc', data: n, y: n.y })),
+            { type: 'player', data: this.player, y: this.player.y }
+        ];
+        renderList.sort((a, b) => a.y - b.y);
+
+        for (const item of renderList) {
+            if (item.type === 'player') {
+                drawPixelSpriteCharacter(ctx, {
+                    spriteKey: 'player',
+                    x: this.player.x,
+                    y: this.player.y,
+                    pixelScale: 3.5,
+                    facing: this.player.facing,
+                    animTime: this.totalTime,
+                    isMoving: this.player.isMoving
+                });
+                this.drawPixelNameTag(ctx, this.player.x, this.player.y - 46, '實習觀察員', '#93c5fd');
+            } else {
+                const npc = item.data;
+                drawPixelSpriteCharacter(ctx, {
+                    spriteKey: npc.id,
+                    x: npc.x,
+                    y: npc.y,
+                    pixelScale: 3.5,
+                    facing: npc.facing,
+                    animTime: this.totalTime + npc.stage,
+                    isMoving: false
+                });
+
+                const isTarget = currentTarget && currentTarget.id === npc.id;
+                const isDone = this.unlockedIds.has(npc.id);
+                const prefix = isDone ? '✓ ' : (isTarget ? '! ' : '');
+                const tagColor = isDone ? '#86efac' : (isTarget ? '#fde047' : '#e2e8f0');
+                this.drawPixelNameTag(ctx, npc.x, npc.y - 46, `${prefix}${npc.title.split(' ')[0]}`, tagColor);
+
+                // 靠近時顯示像素對話氣泡
+                if (this.state === 'EXPLORE' && Math.hypot(this.player.x - npc.x, this.player.y - npc.y) < 88) {
+                    const bob = Math.floor(this.totalTime * 4) % 2 === 0 ? -2 : 0;
+                    const bx = Math.round(npc.x - 44);
+                    const by = Math.round(npc.y - 78 + bob);
+                    ctx.save();
+                    ctx.fillStyle = '#d97706';
+                    ctx.fillRect(bx, by, 88, 20);
+                    ctx.strokeStyle = '#fde68a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(bx, by, 88, 20);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '11px "DotGothic16", "Noto Sans TC", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('點擊或按 E 對話', npc.x, by + 14);
+                    ctx.restore();
+                }
+            }
+        }
+
+        // 4. 像素方塊慶祝與塵土粒子
+        for (const p of this.particles) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    drawPixelNameTag(ctx, x, y, text, color) {
+        ctx.save();
+        ctx.font = '11px "DotGothic16", "Noto Sans TC", monospace';
+        const w = Math.round(ctx.measureText(text).width + 12);
+        const rx = Math.round(x - w / 2);
+        const ry = Math.round(y - 9);
+        ctx.fillStyle = 'rgba(20, 13, 9, 0.88)';
+        ctx.fillRect(rx, ry, w, 18);
+        ctx.strokeStyle = '#8c6239';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx, ry, w, 18);
+
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, Math.round(x), ry + 9);
+        ctx.restore();
+    }
+}
+
+const game = new PixelCourtroomGame();
+
+// --- 8. 像素法律人物圖鑑渲染 ---
+function renderCodexModal() {
+    const grid = document.getElementById('codex-grid');
+    grid.innerHTML = '';
+
+    LEGAL_ROLES.forEach(role => {
+        const unlocked = game.unlockedIds.has(role.id);
+        const sprCanvas = bakePixelSprite(role.id, SPRITE_MATRIX_16X16, role.trimColor, role.hemColor);
+        const dataUrl = sprCanvas.toDataURL();
+
+        const card = document.createElement('div');
+        card.className = unlocked
+            ? 'pixel-box-dark p-3 border-2 border-amber-400 flex flex-col gap-1.5'
+            : 'pixel-box-dark p-3 border-2 border-white/15 flex flex-col gap-1.5 opacity-80';
+
+        card.innerHTML = `
+            <div class="flex items-center gap-3">
+                <div class="w-14 h-14 bg-[#120b08] border-2 border-amber-500/60 flex items-center justify-center shrink-0">
+                    <img src="${dataUrl}" alt="${role.title}" class="w-12 h-12" style="image-rendering: pixelated;">
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-sm text-amber-300 truncate">STAGE ${role.stage}：${role.title.split(' ')[0]}</span>
+                        <span class="text-[11px] px-2 py-0.5 border shrink-0 ${unlocked ? 'bg-emerald-950 text-emerald-300 border-emerald-400' : 'bg-black/50 text-slate-400 border-white/20'}">
+                            ${unlocked ? '已解鎖' : '待調查'}
+                        </span>
+                    </div>
+                    <div class="text-[11px] text-amber-100/85 truncate mt-1">${role.uniform}</div>
+                </div>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed mt-1">
+                ${unlocked ? role.summary : '完成該角色的法庭見習挑戰後，即可解鎖完整職責檔案與冷知識。'}
+            </p>
+            ${unlocked ? `<div class="text-[11px] text-amber-200 bg-black/45 p-2 border border-amber-600/40 mt-0.5">💡 ${role.funFact}</div>` : ''}
+        `;
+        grid.appendChild(card);
+    });
+}
+
+document.getElementById('start-btn').addEventListener('click', () => game.startGame());
+document.getElementById('replay-btn').addEventListener('click', () => game.startGame());
+
+document.getElementById('codex-btn').addEventListener('click', () => {
+    renderCodexModal();
+    document.getElementById('codex-modal').classList.remove('hidden');
+});
+document.getElementById('victory-codex-btn').addEventListener('click', () => {
+    renderCodexModal();
+    document.getElementById('codex-modal').classList.remove('hidden');
+});
+document.getElementById('close-codex-btn').addEventListener('click', () => {
+    document.getElementById('codex-modal').classList.add('hidden');
+});
+
+document.getElementById('mute-btn').addEventListener('click', () => {
+    sound.init();
+    const muted = sound.toggleMute();
+    document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+});
+
+// --- 9. 主動畫迴圈 ---
+let lastTime = 0;
+function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    game.update(dt);
+    game.draw();
+
+    requestAnimationFrame(loop);
+}
+
+window.onload = function () {
+    renderTitleLineup();
+    requestAnimationFrame(loop);
+};
+</script>
+</body>
+</html>
